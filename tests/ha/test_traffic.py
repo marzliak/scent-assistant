@@ -5,6 +5,7 @@ from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
 from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.scent_assistant.const import DOMAIN, DeviceType
 from custom_components.scent_assistant.diagnostics import async_get_config_entry_diagnostics
@@ -154,9 +155,16 @@ async def test_ak_v2_power_and_durations_go_through_the_schedule(hass: HomeAssis
     assert hass.states.get(power).state == "on"
     assert hass.states.get("select.test_scent_marketing_ak_schedule_mode").state != "unavailable"
 
+    work_duration = er.async_get(hass).async_get_entity_id(
+        "number", DOMAIN, f"{device.unique_id}_work_duration"
+    )
+    pause_duration = er.async_get(hass).async_get_entity_id(
+        "number", DOMAIN, f"{device.unique_id}_pause_duration"
+    )
+    assert work_duration is not None and pause_duration is not None
     await hass.services.async_call(
         "number", "set_value",
-        {"entity_id": "number.test_scent_marketing_ak_work_duration", "value": 60},
+        {"entity_id": work_duration, "value": 60},
         blocking=True,
     )
     assert sent[-1] == "03110000173b7f0000000000000000003c0078"
@@ -170,7 +178,7 @@ async def test_ak_v2_power_and_durations_go_through_the_schedule(hass: HomeAssis
     sent.clear()
     await hass.services.async_call(
         "number", "set_value",
-        {"entity_id": "number.test_scent_marketing_ak_pause_duration", "value": 90},
+        {"entity_id": pause_duration, "value": 90},
         blocking=True,
     )
     assert sent[-1][:4] == "0301", sent
