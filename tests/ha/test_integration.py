@@ -42,7 +42,7 @@ async def test_oil_estimate_can_be_switched_on_and_off(hass: HomeAssistant):
     keys = [str(k) for k in result["data_schema"].schema]
     assert keys == [
         "refresh_interval", "oil_estimation_enabled", "oil_bottle_capacity_ml",
-        "oil_full_duty_consumption_mlh", "oil_low_threshold_percent",
+        "oil_full_duty_consumption_mlh", "oil_low_threshold_percent", "stay_connected",
     ], keys
     # Saving without touching the estimate leaves the options empty.
     result = await hass.config_entries.options.async_configure(result["flow_id"], {
@@ -55,13 +55,14 @@ async def test_oil_estimate_can_be_switched_on_and_off(hass: HomeAssistant):
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await hass.config_entries.options.async_configure(result["flow_id"], {
-        "refresh_interval": 120, "oil_estimation_enabled": True,
+        "refresh_interval": 120, "oil_estimation_enabled": True, "stay_connected": True,
         "oil_bottle_capacity_ml": 500.0, "oil_full_duty_consumption_mlh": 3.0,
         "oil_low_threshold_percent": 20.0,
     })
     assert result["type"] == "create_entry"
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
+    assert entry.options["stay_connected"] is True
     added = sorted(set(entity_ids(hass, entry)) - set(before))
     assert len(added) == 4
     assert {i.split(".")[0] for i in added} == {"sensor", "number", "button", "binary_sensor"}
@@ -98,12 +99,13 @@ async def test_oil_estimate_can_be_switched_on_and_off(hass: HomeAssistant):
     # Switching it off removes the live entities again.
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await hass.config_entries.options.async_configure(result["flow_id"], {
-        "refresh_interval": 120, "oil_estimation_enabled": False,
+        "refresh_interval": 120, "oil_estimation_enabled": False, "stay_connected": False,
         "oil_bottle_capacity_ml": 500.0, "oil_full_duty_consumption_mlh": 3.0,
         "oil_low_threshold_percent": 20.0,
     })
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
+    assert "stay_connected" not in entry.options
     assert hass.states.get(sensor) is None or hass.states.get(sensor).state == "unavailable"
 
 

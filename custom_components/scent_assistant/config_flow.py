@@ -28,6 +28,7 @@ from .const import (
     CONF_CONNECTION_MODE,
     CONF_GW_PASSWORD,
     CONF_REFRESH_INTERVAL,
+    CONF_STAY_CONNECTED,
     BLE_REFRESH_INTERVAL_SECONDS,
     BLE_REFRESH_INTERVAL_MIN_SECONDS,
     CONF_AFT_PIN,
@@ -531,6 +532,9 @@ class ScentDiffuserOptionsFlow(config_entries.OptionsFlow):
         """Set the BLE refresh interval and the optional oil estimate."""
         refresh = _has_refresh_option(self._entry)
         oil = _has_oil_option(self._entry)
+        stay_supported = (
+            refresh and self._entry.data.get(CONF_DEVICE_TYPE, "aroma_link") == DeviceType.AROMA_LINK
+        )
         if user_input is not None:
             options = dict(self._entry.options)
             if refresh:
@@ -547,6 +551,9 @@ class ScentDiffuserOptionsFlow(config_entries.OptionsFlow):
                         CONF_OIL_FULL_DUTY_MLH, CONF_OIL_LOW_THRESHOLD_PERCENT,
                     ):
                         options[key] = user_input[key]
+            options.pop(CONF_STAY_CONNECTED, None)
+            if stay_supported and user_input.get(CONF_STAY_CONNECTED, False):
+                options[CONF_STAY_CONNECTED] = True
             return self.async_create_entry(data=options)
 
         current_options = self._entry.options
@@ -578,4 +585,8 @@ class ScentDiffuserOptionsFlow(config_entries.OptionsFlow):
                 default=float(current_options.get(
                     CONF_OIL_LOW_THRESHOLD_PERCENT, DEFAULT_OIL_LOW_THRESHOLD_PERCENT)),
             )] = vol.All(vol.Coerce(float), vol.Range(min=0, max=100))
+        if stay_supported:
+            schema[vol.Required(CONF_STAY_CONNECTED, default=bool(
+                current_options.get(CONF_STAY_CONNECTED, False)
+            ))] = bool
         return self.async_show_form(step_id="init", data_schema=vol.Schema(schema))
